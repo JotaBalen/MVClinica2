@@ -1,35 +1,65 @@
+import FreeSimpleGUI as sg
+
+
 class TelaPaciente:
-    def mostrar_opcoes(self):
-        print("\n--- PACIENTES ---")
-        print("1. Incluir Paciente")
-        print("2. Listar Pacientes")
-        print("3. Alterar Paciente")
-        print("4. Excluir Paciente")
-        print("0. Voltar")
-        return input("Escolha uma opção: ")
+    def abrir_tela(self, linhas_pacientes):
+        cabecalhos = ["CPF", "Nome", "Celular", "Nascimento", "Idade"]
+        layout = [
+            [sg.Text("GERENCIAR PACIENTES", font=("Helvetica", 13, "bold"))],
+            [sg.Table(
+                values=linhas_pacientes,
+                headings=cabecalhos,
+                key="-TABELA-",
+                auto_size_columns=False,
+                col_widths=[14, 24, 15, 12, 7],
+                justification="left",
+                num_rows=10,
+                select_mode=sg.TABLE_SELECT_MODE_BROWSE,
+                enable_events=True
+            )],
+            [
+                sg.Button("Incluir", key="incluir", size=(12, 1)),
+                sg.Button("Alterar", key="alterar", size=(12, 1)),
+                sg.Button("Excluir", key="excluir", size=(12, 1)),
+                sg.Push(),
+                sg.Button("Voltar", key="voltar", size=(12, 1))
+            ]
+        ]
 
-    def pegar_dados_alteracao(self):
-        print("\n-- Novos Dados do Paciente --")
-        nome = input("Nome: ")
-        celular = input("Celular: ")
-        ano = int(input("Ano de nascimento (AAAA): "))
-        mes = int(input("Mês de nascimento (MM): "))
-        dia = int(input("Dia de nascimento (DD): "))
-        # Não pedir o CPF, pois ele é a chave de identificação
-        return {"nome": nome, "celular": celular, "ano": ano, "mes": mes, "dia": dia}
+        janela = sg.Window("Pacientes", layout, finalize=True)
+        evento, valores = janela.read()
+        janela.close()
 
-    def pegar_cpf(self):
-        return input("Digite o CPF do paciente: ")
+        if evento in (sg.WIN_CLOSED, "voltar"):
+            return "voltar", None
 
-    def listar_pacientes(self, pacientes):
-        print("\n--- LISTA DE PACIENTES ---")
-        if not pacientes:
-            print("Nenhum paciente cadastrado.")
-            return
-        for p in pacientes:
-            # Formata a data para melhor visualização (DD/MM/AAAA)
-            nasc = p.data_nascimento.strftime('%d/%m/%Y')
-            print(f"Nome: {p.nome} | CPF: {p.cpf} | Celular: {p.celular} | Nasc: {nasc} (Idade: {p.calcular_idade()} anos)")
+        selecionados = valores.get("-TABELA-", [])
+        cpf_selecionado = linhas_pacientes[selecionados[0]][0] if selecionados else None
+        return evento, cpf_selecionado
+
+    def pegar_dados_paciente(self, dados_atuais=None):
+        edicao = dados_atuais is not None
+        titulo = "Alterar Paciente" if edicao else "Novo Paciente"
+
+        layout = [
+            [sg.Text("Nome:", size=(18, 1)), sg.Input(default_text=dados_atuais["nome"] if edicao else "", key="nome", size=(30, 1))],
+            [sg.Text("CPF (11 dígitos):", size=(18, 1)), sg.Input(default_text=dados_atuais["cpf"] if edicao else "", key="cpf", size=(30, 1), disabled=edicao)],
+            [sg.Text("Celular:", size=(18, 1)), sg.Input(default_text=dados_atuais["celular"] if edicao else "", key="celular", size=(30, 1))],
+            [sg.Text("Nascimento (DD/MM/AAAA):", size=(18, 1)), sg.Input(default_text=dados_atuais["nascimento"] if edicao else "", key="nascimento", size=(30, 1))],
+            [sg.Button("Salvar", key="salvar", size=(12, 1)), sg.Button("Cancelar", key="cancelar", size=(12, 1))]
+        ]
+
+        janela = sg.Window(titulo, layout, finalize=True)
+        evento, valores = janela.read()
+        janela.close()
+
+        if evento != "salvar":
+            return None
+        return valores
+
+    def confirmar_exclusao(self, nome: str) -> bool:
+        resp = sg.popup_yes_no(f"Deseja realmente excluir o paciente '{nome}'?", title="Confirmar Exclusão")
+        return resp == "Yes"
 
     def mostrar_mensagem(self, msg: str):
-        print(f"\n>>> {msg}")
+        sg.popup(msg, title="Pacientes")
